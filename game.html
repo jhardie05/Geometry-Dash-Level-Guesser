@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GD Level Guessr</title>
+<style>
+  :root{
+    --bg-1:#150406;
+    --bg-2:#0a0203;
+    --sidebar:#0c0507;
+    --card:#1b1012;
+    --card-2:#231416;
+    --gray:#26242a;
+    --gray-2:#1a191d;
+    --line:rgba(255,90,90,.12);
+    --red:#e01e2b;
+    --red-2:#8f0f18;
+    --red-br:#ff3341;
+    --good:#3fd77e;
+    --bad:#ff5468;
+    --text:#f4e9ea;
+    --muted:#a98d90;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    font-family:"Segoe UI",system-ui,sans-serif;
+    color:var(--text);
+    background:
+      radial-gradient(900px 520px at 82% -8%, rgba(224,30,43,.28), transparent 60%),
+      radial-gradient(700px 500px at -5% 108%, rgba(143,15,24,.22), transparent 55%),
+      linear-gradient(160deg,var(--bg-1),var(--bg-2));
+    background-attachment:fixed;
+  }
+  /* GD chunky demon-red text */
+  .gd{
+    font-family:"Arial Black","Segoe UI",sans-serif; font-weight:900;
+    text-transform:uppercase; letter-spacing:.5px; color:var(--red-br);
+    text-shadow:1px 1px 0 #000,-1px 1px 0 #000,1px -1px 0 #000,-1px -1px 0 #000, 0 0 14px rgba(224,30,43,.55);
+  }
+
+  .app{display:flex; min-height:100vh;}
+
+  /* ---------- Sidebar ---------- */
+  .sidebar{
+    width:232px; flex:none; background:var(--sidebar);
+    border-right:1px solid var(--line); padding:22px 16px;
+    display:flex; flex-direction:column; gap:6px;
+  }
+  .brand{display:flex; align-items:center; gap:10px; padding:4px 8px 20px;}
+  .brand .cube{
+    width:30px;height:30px;border-radius:8px; transform:rotate(45deg);
+    background:linear-gradient(135deg,var(--red-br),var(--red-2));
+    box-shadow:0 0 0 3px rgba(224,30,43,.18), 0 0 16px rgba(224,30,43,.5);
+  }
+  .brand .txt{font-family:"Arial Black",sans-serif; font-weight:900; letter-spacing:1px; font-size:18px;}
+  .brand .txt span{color:var(--red);}
+  .nav{
+    display:flex; align-items:center; gap:12px; padding:11px 12px; border-radius:10px;
+    color:var(--muted); font-size:14px; font-weight:600; cursor:pointer; user-select:none; text-decoration:none;
+  }
+  .nav .i{width:18px; text-align:center; opacity:.9;}
+  .nav:hover{background:rgba(255,255,255,.04); color:var(--text);}
+  .nav.active{background:linear-gradient(90deg,rgba(224,30,43,.30),rgba(224,30,43,.06)); color:#fff;}
+  .nav.active .i{color:var(--red-br);}
+  .grow{flex:1;}
+
+  /* ---------- Main ---------- */
+  .main{flex:1; min-width:0; padding:26px clamp(16px,4vw,44px);}
+  .wrap{max-width:920px; margin:0 auto;}
+
+  .topbar{display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:22px;}
+  .topbar h1{margin:0; font-size:24px;}
+  .topbar .sub{color:var(--muted); font-size:13px; margin-top:2px;}
+  .badges{display:flex; gap:10px; align-items:center;}
+  .badge{
+    display:flex; align-items:center; gap:8px; padding:8px 14px; border-radius:999px;
+    background:var(--card); border:1px solid var(--line); font-size:13px; font-weight:700;
+  }
+  .badge .k{color:var(--muted); font-weight:600;}
+  .badge.best{background:linear-gradient(90deg,rgba(224,30,43,.20),rgba(143,15,24,.05)); border-color:rgba(224,30,43,.34);}
+
+  /* hero / screenshot card */
+  .hero{
+    position:relative; border-radius:18px; overflow:hidden;
+    border:1px solid var(--line); background:#000; aspect-ratio:16/9;
+    box-shadow:0 20px 55px rgba(0,0,0,.55), 0 0 0 1px rgba(224,30,43,.08);
+  }
+  .hero img{width:100%; height:100%; object-fit:cover; display:block;}
+  .hero .tagline{
+    position:absolute; left:16px; top:14px; padding:7px 14px; border-radius:10px;
+    background:rgba(10,2,3,.66); backdrop-filter:blur(4px); font-size:13px; letter-spacing:1px;
+  }
+
+  /* answer row */
+  .answer{display:flex; gap:12px; margin-top:16px;}
+  .searchbox{
+    flex:1; display:flex; align-items:center; gap:12px; padding:0 16px;
+    background:var(--card); border:1px solid var(--line); border-radius:12px;
+  }
+  .searchbox .mag{width:16px;height:16px;border-radius:50%;border:2.5px solid #8a6a6d;position:relative;flex:none;}
+  .searchbox .mag::after{content:"";position:absolute;width:7px;height:2.5px;background:#8a6a6d;border-radius:2px;transform:rotate(45deg);right:-5px;bottom:0;}
+  .searchbox input{flex:1; background:transparent; border:none; outline:none; color:var(--text); font-size:16px; padding:15px 0;}
+  .searchbox input::placeholder{color:#8c7376;}
+
+  .btn{
+    border:none; border-radius:12px; cursor:pointer; font-size:15px; font-weight:800;
+    letter-spacing:.3px; padding:0 24px; color:#fff; transition:filter .12s, transform .05s, opacity .12s;
+    display:inline-flex; align-items:center; gap:8px; justify-content:center;
+  }
+  .btn:hover{filter:brightness(1.1);} .btn:active{transform:translateY(1px);}
+  .btn.primary{background:linear-gradient(180deg,var(--red),var(--red-2)); box-shadow:0 8px 22px rgba(224,30,43,.35);}
+  .btn.dark{background:var(--gray); border:1px solid rgba(255,255,255,.06);}
+  .btn.ghost{background:transparent; border:1px solid var(--line); color:var(--text);}
+  .btn:disabled,.btn.disabled{opacity:.4; cursor:not-allowed; filter:none; box-shadow:none;}
+
+  .feedback{min-height:28px; margin-top:16px; text-align:center; font-size:19px; font-weight:800;}
+  .feedback.good{color:var(--good);} .feedback.bad{color:var(--bad);}
+  .feedback .name{color:var(--red-br); text-shadow:1px 1px 0 #000;}
+
+  /* stat tiles */
+  .tiles{display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-top:22px;}
+  .tile{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px; display:flex; flex-direction:column; gap:6px;}
+  .tile .lbl{display:flex; align-items:center; gap:8px; color:var(--muted); font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.6px;}
+  .tile .lbl .dot{width:9px;height:9px;border-radius:3px;}
+  .tile .val{font-size:24px; font-weight:900;}
+  .dot.s{background:var(--red);} .dot.k{background:#ff7a4d;} .dot.b{background:var(--good);} .dot.p{background:#9a8b8d;}
+
+  /* controls */
+  .controls{display:flex; gap:12px; margin-top:22px;}
+  .controls .btn{height:52px; flex:1; font-size:15px; text-transform:uppercase;}
+
+  .footnote{margin-top:18px; text-align:center; color:var(--muted); font-size:12px;}
+
+  /* ---------- Victory screen ---------- */
+  .victory{text-align:center; padding:10px 0 4px;}
+  .victory .crown{font-size:54px; line-height:1; filter:drop-shadow(0 0 18px rgba(224,30,43,.6));}
+  .victory h2{margin:14px 0 6px; font-size:44px;}
+  .victory .msg{color:var(--text); font-size:18px; font-weight:700; margin-bottom:2px;}
+  .victory .msg small{display:block; color:var(--muted); font-weight:500; font-size:14px; margin-top:6px;}
+  .victory .tiles{max-width:640px; margin:26px auto 0;}
+  .victory .tile{align-items:center; text-align:center;}
+  .victory .tile .val{font-size:30px;}
+  .victory .again{max-width:320px; margin:28px auto 0;}
+  .victory .again .btn{width:100%; height:56px; font-size:17px; text-transform:uppercase;}
+
+  /* ---------- Responsive ---------- */
+  @media (max-width:860px){ .sidebar{display:none;} .tiles{grid-template-columns:repeat(2,1fr);} }
+  @media (max-width:520px){
+    .answer{flex-wrap:wrap;} .answer .btn{flex:1;}
+    .badges .badge.round{display:none;}
+    .controls{flex-direction:column;}
+    .victory h2{font-size:34px;}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="brand"><span class="cube"></span><span class="txt gd">GD<span>GUESSR</span></span></div>
+    <a class="nav active"><span class="i">▶</span> Play</a>
+    <a class="nav"><span class="i">◎</span> Stats</a>
+    <a class="nav"><span class="i">❔</span> How to play</a>
+    <span class="grow"></span>
+    <a class="nav"><span class="i">⚙</span> Settings</a>
+    <a class="nav"><span class="i">ⓘ</span> Support</a>
+  </aside>
+
+  <!-- Main -->
+  <main class="main">
+    <div class="wrap">
+
+      <div class="topbar">
+        <div>
+          <h1 class="gd">Guess the Level</h1>
+          <div class="sub">Identify the Geometry Dash level from a single screenshot.</div>
+        </div>
+        <div class="badges">
+          <div class="badge round">Round <b id="round" style="margin-left:4px;">1</b><span class="k">/ <span id="total">0</span></span></div>
+          <div class="badge best">★ <span class="k">Best</span> <b id="best">0</b></div>
+        </div>
+      </div>
+
+      <!-- GAME -->
+      <div id="game">
+        <div class="hero">
+          <img id="shot" alt="Geometry Dash level section">
+          <div class="tagline gd">Which level is this?</div>
+        </div>
+
+        <form class="answer" id="form" autocomplete="off">
+          <div class="searchbox">
+            <span class="mag"></span>
+            <input type="text" id="guess" placeholder="Type the level name…" autofocus>
+          </div>
+          <button type="submit" class="btn primary" id="submitBtn">Guess</button>
+          <button type="button" class="btn primary" id="nextBtn" style="display:none;">Next →</button>
+        </form>
+
+        <div class="feedback" id="feedback"></div>
+
+        <div class="tiles">
+          <div class="tile"><div class="lbl"><span class="dot s"></span>Score</div><div class="val" id="score">0</div></div>
+          <div class="tile"><div class="lbl"><span class="dot k"></span>Streak</div><div class="val" id="streak">0</div></div>
+          <div class="tile"><div class="lbl"><span class="dot b"></span>Best streak</div><div class="val" id="best2">0</div></div>
+          <div class="tile"><div class="lbl"><span class="dot p"></span>Skips</div><div class="val" id="skipsTile">3/3</div></div>
+        </div>
+
+        <div class="controls">
+          <button type="button" class="btn ghost" id="restartBtn">↻ Restart</button>
+          <button type="button" class="btn dark" id="skipBtn">⏭ Skip <span id="skipCount">(3/3)</span></button>
+        </div>
+
+        <div class="footnote">Capitalization and stray spaces are ignored. Only very small typos count — partial words and abbreviations do not. You get 3 skips per game.</div>
+      </div>
+
+      <!-- VICTORY -->
+      <div id="victory" class="victory" style="display:none;">
+        <div class="crown">🏆</div>
+        <h2 class="gd">Victory!</h2>
+        <div class="msg" id="vicMsg"></div>
+        <div class="tiles">
+          <div class="tile"><div class="lbl"><span class="dot s"></span>Final score</div><div class="val" id="vScore">0</div></div>
+          <div class="tile"><div class="lbl"><span class="dot k"></span>Accuracy</div><div class="val" id="vAcc">0%</div></div>
+          <div class="tile"><div class="lbl"><span class="dot p"></span>Skips used</div><div class="val" id="vSkips">0/3</div></div>
+          <div class="tile"><div class="lbl"><span class="dot b"></span>Best streak</div><div class="val" id="vStreak">0</div></div>
+        </div>
+        <div class="again"><button type="button" class="btn primary" id="againBtn">▶ Play Again</button></div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<script>
+  // Each screenshot lives in this same folder. Level name = file name minus extension.
+  const FILES = [
+    "Slaughterhouse.png",
+    "amethyst.png",
+    "avernus.png",
+    "doppler.png",
+    "edge of destiny.png",
+    "freedom08.png",
+    "heliopolis.png",
+    "kocmoc unleashed.png",
+    "lets pong.png",
+    "limbo.png",
+    "orbit.png",
+    "society.png",
+    "the golden.png",
+    "tsunami.png",
+  ];
+
+  // Officially-accepted aliases only. Keys are normalized level names; each value is a
+  // list of aliases that must be typed EXACTLY (case/space-insensitive) to count.
+  const ALIASES = {
+    "slaughterhouse": ["sh"],
+    "edge of destiny": ["eod"],
+  };
+
+  const MAX_SKIPS = 3;
+  const TOTAL = FILES.length;
+
+  const levelName   = f => f.replace(/\.[^.]+$/, "");
+  const displayName = n => n.charAt(0).toUpperCase() + n.slice(1);
+  const normalize   = s => s.toLowerCase().trim().replace(/\s+/g, " ");
+
+  function levenshtein(a, b){
+    const m=a.length, n=b.length;
+    if(!m) return n; if(!n) return m;
+    let prev=Array.from({length:n+1},(_,j)=>j);
+    for(let i=1;i<=m;i++){
+      const cur=[i];
+      for(let j=1;j<=n;j++){
+        const cost=a[i-1]===b[j-1]?0:1;
+        cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+cost);
+      }
+      prev=cur;
+    }
+    return prev[n];
+  }
+
+  // STRICT match: exact, an exact alias, or a 1–2 character typo of the whole name.
+  function isMatch(guessRaw, targetRaw){
+    const g=normalize(guessRaw), t=normalize(targetRaw);
+    if(!g) return false;
+    if(g===t) return true;
+    if((ALIASES[t]||[]).some(a=>normalize(a)===g)) return true;
+    if(Math.abs(g.length-t.length)>2) return false;   // kills partials/prefixes
+    const maxTypos = t.length<=6 ? 1 : 2;
+    return levenshtein(g,t) <= maxTypos;
+  }
+
+  // ---------- Game state ----------
+  const el = id => document.getElementById(id);
+  let queue=[], current=null;
+  let round=0, score=0, guessed=0, skipsUsed=0, streak=0, streakMax=0, answered=false;
+  let skipsLeft=MAX_SKIPS;
+  let best=Number(localStorage.getItem("gdGuessrBest")||0);
+
+  el("total").textContent=TOTAL;
+  el("best").textContent=best; el("best2").textContent=best;
+
+  function shuffled(arr){
+    const a=arr.slice();
+    for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
+    return a;
+  }
+
+  function updateSkipUI(){
+    el("skipCount").textContent="("+skipsLeft+"/"+MAX_SKIPS+")";
+    el("skipsTile").textContent=skipsLeft+"/"+MAX_SKIPS;
+    const disabled = answered || skipsLeft<=0;
+    el("skipBtn").disabled=disabled;
+    el("skipBtn").classList.toggle("disabled", disabled);
+  }
+
+  // Advance to the next image, or end the game when the queue is exhausted.
+  function loadNext(){
+    if(queue.length===0){ endGame(); return; }
+    current=queue.pop();
+    round++; answered=false;
+    el("round").textContent=round;
+    el("shot").src=encodeURI(current);
+    el("feedback").textContent=""; el("feedback").className="feedback";
+    el("guess").value=""; el("guess").disabled=false;
+    el("submitBtn").style.display=""; el("nextBtn").style.display="none";
+    el("nextBtn").textContent="Next →";
+    updateSkipUI();
+    el("guess").focus();
+  }
+
+  function finish(correct){
+    answered=true; guessed++;
+    const name=levelName(current), fb=el("feedback");
+    if(correct){
+      score++; streak++;
+      if(streak>streakMax) streakMax=streak;
+      if(streak>best){best=streak; localStorage.setItem("gdGuessrBest",best); el("best").textContent=best; el("best2").textContent=best;}
+      fb.className="feedback good";
+      fb.innerHTML="✔ Correct — <span class='name'>"+displayName(name)+"</span>";
+    }else{
+      streak=0;
+      fb.className="feedback bad";
+      fb.innerHTML="✘ Nope — it was <span class='name'>"+displayName(name)+"</span>";
+    }
+    el("score").textContent=score; el("streak").textContent=streak;
+    el("guess").disabled=true;
+    el("submitBtn").style.display="none";
+    el("nextBtn").style.display="";
+    el("nextBtn").textContent = queue.length===0 ? "See results 🏆" : "Next →";
+    updateSkipUI();
+    el("nextBtn").focus();
+  }
+
+  function endGame(){
+    const acc = guessed>0 ? Math.round(score/guessed*100) : 0;
+    let msg;
+    if(score===TOTAL)        msg="Flawless run — true Extreme Demon status!";
+    else if(score/TOTAL>=.75) msg="Incredible memory — you know your demons!";
+    else if(score/TOTAL>=.5)  msg="Solid run — a few more attempts and you'll master them.";
+    else                      msg="Good effort — keep grinding those levels!";
+    el("vicMsg").innerHTML = msg + "<small>You identified "+score+" of "+TOTAL+" levels.</small>";
+    el("vScore").textContent = score+" / "+TOTAL;
+    el("vAcc").textContent   = (guessed>0 ? acc+"%" : "—") ;
+    el("vSkips").textContent = skipsUsed+"/"+MAX_SKIPS;
+    el("vStreak").textContent= streakMax;
+    el("game").style.display="none";
+    el("victory").style.display="";
+    window.scrollTo({top:0, behavior:"smooth"});
+  }
+
+  function startGame(){
+    queue=shuffled(FILES);
+    round=0; score=0; guessed=0; skipsUsed=0; streak=0; streakMax=0; skipsLeft=MAX_SKIPS;
+    el("score").textContent=0; el("streak").textContent=0;
+    el("victory").style.display="none";
+    el("game").style.display="";
+    loadNext();
+  }
+
+  el("form").addEventListener("submit", e=>{
+    e.preventDefault();
+    if(answered) return;
+    const guess=el("guess").value.trim();
+    if(!guess) return;
+    finish(isMatch(guess, levelName(current)));
+  });
+  el("nextBtn").addEventListener("click", loadNext);
+  el("restartBtn").addEventListener("click", startGame);
+  el("againBtn").addEventListener("click", startGame);
+  el("skipBtn").addEventListener("click", ()=>{
+    if(answered || skipsLeft<=0) return;
+    skipsLeft--; skipsUsed++;
+    loadNext();
+  });
+  el("shot").addEventListener("error", ()=>{
+    el("feedback").className="feedback bad";
+    el("feedback").textContent="Could not load image: "+current;
+  });
+
+  startGame();
+</script>
+</body>
+</html>
